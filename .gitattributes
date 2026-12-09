@@ -1,0 +1,3 @@
+* text=auto eol=lf
+/published/android/bazaar.json -text !eol
+/public-keys/policy-01-public.pem -text !eol

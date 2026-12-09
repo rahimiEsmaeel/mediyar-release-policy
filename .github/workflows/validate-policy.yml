@@ -1,0 +1,45 @@
+name: Validate policy
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Validate Bazaar policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out Git history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check proposed publication with the base verifier
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          verifier="$(mktemp "${RUNNER_TEMP}/mediyar-policy.XXXXXXXX")"
+          trap 'rm -f -- "$verifier"' EXIT
+          git show "${BASE_SHA}:scripts/verify-policy.py" > "$verifier"
+          python3 -I "$verifier" validate-commit --base "$BASE_SHA" --head "$GITHUB_SHA"
+
+      - name: Check publication on main
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          base=()
+          if [[ "$BEFORE_SHA" != 0000000000000000000000000000000000000000 ]]; then
+            base=(--base "$BEFORE_SHA")
+          fi
+          python3 -I scripts/verify-policy.py validate-commit "${base[@]}" --head "$GITHUB_SHA"
