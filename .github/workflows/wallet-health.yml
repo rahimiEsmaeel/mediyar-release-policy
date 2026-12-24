@@ -1,0 +1,26 @@
+name: Mediyar wallet health
+on:
+  schedule:
+    - cron: '13 0,6,12,18 * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: mediyar-wallet-health
+  cancel-in-progress: false
+jobs:
+  health:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require a recent independent Witness check
+        shell: bash
+        run: |
+          set -eu
+          for delay in 0 70 95; do
+            sleep "$delay"
+            if code="$(curl --disable --proto '=https' --connect-timeout 5 --max-time 15 --silent --output /dev/null --write-out '%{http_code}' 'https://mediyar-bazaar-production-ingress.rahimie3maeel.workers.dev/.well-known/mediyar-health')" && [ "$code" = 204 ]; then
+              exit 0
+            fi
+          done
+          echo '::error::Check Witness cron, deployment approval, ledger consistency and remaining authorization lifetime.'
+          exit 1
